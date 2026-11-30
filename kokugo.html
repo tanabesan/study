@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>国語マスター 2学期期末＆漢字テスト</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+<style>
+  .perspective-1000{perspective:1000px}
+  .transform-style-3d{transform-style:preserve-3d;transition:transform .6s cubic-bezier(.4,0,.2,1)}
+  .backface-hidden{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+  .rotate-y-180{transform:rotateY(180deg)}
+  .card-h{height:clamp(250px,46dvh,400px)}
+  .card-h.europe{height:clamp(340px,60dvh,520px)}
+  button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  #cat-chips::-webkit-scrollbar{display:none}
+  summary{list-style:none}summary::-webkit-details-marker{display:none}
+  @keyframes pulse-ring{0%{transform:scale(.9);opacity:.9}50%{transform:scale(1.5);opacity:.45}100%{transform:scale(.9);opacity:.9}}
+  .pin-pulse{animation:pulse-ring 1.6s infinite ease-in-out;transform-box:fill-box;transform-origin:center}
+  .ctry{fill:#1b2638;stroke:#3b4a63;stroke-width:.6;stroke-linejoin:round}
+  .ctry.quiz{fill:#263650}
+  .ctry.target{fill:#e11d48;stroke:#fecdd3;stroke-width:1}
+  .map-svg{width:100%;height:auto;display:block}
+</style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
+
+<main class="max-w-4xl mx-auto px-4 pt-3 pb-40 sm:py-6 sm:pb-40 flex-1 w-full flex flex-col gap-3 sm:gap-5">
+
+  <!-- 設定 -->
+  <section class="bg-slate-800/80 rounded-2xl border border-slate-700/70 p-3 shadow-xl">
+    <div id="cat-chips" class="flex flex-nowrap gap-2 overflow-x-auto pb-2" style="scrollbar-width:none;-webkit-overflow-scrolling:touch"></div>
+    <select id="category-select" class="hidden"><option value="all">すべて</option><option value="kan8">漢字 第8回</option><option value="kan9">漢字 第9回</option><option value="bun1">文学国語①</option><option value="bun2">文学国語②</option></select>
+    <div class="mt-1 flex bg-slate-900 p-1 rounded-xl border border-slate-700" role="tablist">
+      <button id="mode-flashcard" class="flex-1 py-2.5 text-xs font-semibold rounded-lg transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-clone"></i>暗記カード</button>
+      <button id="mode-quiz" class="flex-1 py-2.5 text-xs font-semibold rounded-lg transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-list-check"></i>4択</button>
+      <button id="mode-type" class="flex-1 py-2.5 text-xs font-semibold rounded-lg transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-keyboard"></i>記述</button>
+    </div>
+    <div id="count-row" class="hidden mt-2 flex items-center gap-2">
+      <label for="quiz-mode-select" class="text-xs font-semibold text-slate-400 shrink-0"><i class="fa-solid fa-list-ol text-indigo-400 mr-1"></i>出題数</label>
+      <select id="quiz-mode-select" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+        <option value="10-rand" selected>ランダム 10問</option>
+        <option value="20-rand">ランダム 20問</option>
+        <option value="all-rand">全問をランダムに</option>
+        <option value="all-seq">全問を順番に</option>
+      </select>
+    </div>
+    <div class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-300">
+      <span>対象 <strong id="total-count" class="font-mono text-slate-100">0</strong>問</span>
+      <span><i class="fa-solid fa-circle-check text-emerald-400 mr-0.5"></i>覚えた <strong id="stat-known" class="font-mono text-emerald-300">0</strong>/<span id="stat-total" class="font-mono">0</span></span>
+      <span><i class="fa-solid fa-rotate-left text-rose-400 mr-0.5"></i>要復習 <strong id="stat-wrong" class="font-mono text-rose-300">0</strong></span>
+      <span>正答率 <strong id="stat-acc" class="font-mono text-indigo-300">-</strong></span>
+    </div>
+    <div class="mt-1.5 h-1.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700/60"><div id="stat-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500" style="width:0%"></div></div>
+    <details class="mt-2.5 group/d">
+      <summary class="text-xs text-slate-400 cursor-pointer select-none py-1"><i class="fa-solid fa-sliders mr-1.5 text-indigo-400"></i>出題範囲（復習など）</summary>
+      <div class="grid grid-cols-1 gap-3 mt-2">
+        <div>
+          <label for="range-select" class="block text-[11px] font-semibold text-slate-400 mb-1">出題範囲</label>
+          <select id="range-select" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+            <option value="all">すべての問題</option><option value="wrong">間違えた問題だけ（復習）</option><option value="unlearned">まだ覚えていない問題</option>
+          </select>
+        </div>
+      </div>
+      <div class="mt-3 pt-3 border-t border-slate-700/60">
+        <p class="text-[11px] font-semibold text-slate-400 mb-2"><i class="fa-solid fa-share-nodes text-indigo-400 mr-1"></i>記録の共有（別の端末へ）</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="exp-file" class="py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-200 hover:border-indigo-400">ファイルに書き出し</button>
+          <button id="exp-copy" class="py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-200 hover:border-indigo-400">JSONをコピー</button>
+          <button id="imp-file" class="py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-200 hover:border-indigo-400">ファイルから読み込み</button>
+          <button id="imp-paste" class="py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-200 hover:border-indigo-400">貼り付けて読み込み</button>
+        </div>
+        <input id="imp-input" type="file" accept=".json,application/json" class="hidden">
+        <p id="share-msg" class="text-[11px] text-emerald-300 mt-2 min-h-[1em]"></p>
+      </div>
+      <div class="text-right mt-2"><button id="reset-btn" class="text-[11px] text-slate-500 hover:text-rose-400 transition"><i class="fa-solid fa-trash-can mr-1"></i>記録をリセット</button></div>
+    </details>
+  </section>
+
+  <!-- 該当なし -->
+  <section id="empty-view" class="hidden bg-slate-800/80 rounded-2xl border border-slate-700/70 p-10 text-center">
+    <i class="fa-solid fa-champagne-glasses text-4xl text-amber-300 mb-3"></i>
+    <p id="empty-text" class="font-bold text-slate-100 mb-1">該当する問題がありません</p>
+    <p class="text-xs text-slate-400">カテゴリや出題範囲を変更してください。</p>
+  </section>
+
+  <!-- 暗記カード -->
+  <section id="flashcard-view" class="flex flex-col gap-4">
+    <div class="perspective-1000 w-full cursor-pointer group card-h" id="flashcard">
+      <div id="card-inner" class="transform-style-3d relative w-full h-full rounded-2xl shadow-2xl border border-slate-700 bg-slate-800">
+        <div class="backface-hidden absolute inset-0 p-5 sm:p-7 flex flex-col gap-3 bg-slate-800 rounded-2xl border border-slate-700/80">
+          <div class="flex justify-between items-center text-xs gap-2">
+            <span id="card-num" class="font-mono text-indigo-400 font-bold bg-indigo-950/80 px-3 py-1 rounded-lg border border-indigo-800/50">Q.1 / 1</span>
+            <span class="flex items-center gap-2">
+              <span id="card-status" class="hidden px-2.5 py-1 rounded-full text-[11px] font-bold"></span>
+              <span id="card-cat" class="bg-slate-700/60 text-slate-300 px-3 py-1 rounded-full border border-slate-600 font-medium">カテゴリ</span>
+            </span>
+          </div>
+          <div id="card-map-wrap" class="hidden relative rounded-lg overflow-hidden border border-slate-700 flex-1 min-h-0">
+            <svg id="card-map" class="map-svg w-full h-full" preserveAspectRatio="xMidYMid meet"></svg>
+            <button id="card-zoom" class="absolute top-2 right-2 text-[11px] px-2.5 py-1 rounded-lg bg-slate-900/90 border border-slate-600 text-slate-200 hover:border-indigo-400"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i><span>拡大</span></button>
+          </div>
+          <div id="card-q-wrap" class="my-auto flex items-center justify-center">
+            <p id="card-question" class="text-lg sm:text-2xl font-bold text-slate-100 leading-relaxed text-center">問題</p>
+          </div>
+          <div class="text-center text-xs text-indigo-400 flex items-center justify-center gap-2 font-medium opacity-80 group-hover:opacity-100 transition"><i class="fa-solid fa-rotate"></i><span>タップ／Space で答えを確認</span></div>
+        </div>
+        <div class="backface-hidden rotate-y-180 absolute inset-0 p-5 sm:p-7 flex flex-col justify-between bg-slate-800 rounded-2xl border-2 border-indigo-500/80">
+          <div class="flex justify-between items-center text-xs">
+            <span class="text-indigo-400 font-bold"><i class="fa-solid fa-key mr-1"></i>解答</span>
+            <span class="bg-indigo-500/20 text-indigo-300 px-3 py-1 rounded-full font-semibold border border-indigo-500/30">ANSWER</span>
+          </div>
+          <div class="my-auto text-center py-3 overflow-y-auto">
+            <h2 id="card-answer" class="text-2xl sm:text-4xl font-extrabold text-amber-300 leading-tight mb-2">答え</h2>
+            <p id="card-sub" class="text-sm text-slate-300 font-semibold mb-2"></p>
+            <p id="card-note" class="text-xs sm:text-sm text-slate-300/90 leading-relaxed bg-slate-900/60 border border-slate-700 rounded-xl px-3 py-2 max-w-md mx-auto hidden"></p>
+          </div>
+          <div class="text-center text-xs text-slate-400">タップで問題に戻る</div>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- クイズ（4択・記述 共通） -->
+  <section id="quiz-view" class="hidden bg-slate-800/90 rounded-2xl shadow-2xl p-5 sm:p-6 border border-slate-700/80 flex flex-col gap-5">
+    <div id="quiz-map-wrap" class="hidden w-full bg-slate-900 border border-slate-700 rounded-xl p-3">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs text-indigo-300 font-semibold"><i class="fa-solid fa-map-location-dot mr-1.5"></i>赤い国の首都を答えよう</span>
+        <button id="quiz-zoom" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-slate-200 hover:border-indigo-400"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i><span>拡大</span></button>
+      </div>
+      <div class="max-w-xl mx-auto rounded-lg overflow-hidden border border-slate-800"><svg id="quiz-map" class="map-svg" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+
+    <div>
+      <div class="flex justify-between items-center mb-4 pb-3 border-b border-slate-700/80">
+        <span id="quiz-progress" class="text-xs font-mono font-bold text-indigo-400 bg-indigo-950/80 px-3 py-1 rounded-lg border border-indigo-800/50">問題 1 / 10</span>
+        <span id="quiz-score" class="text-xs font-bold text-emerald-400 bg-emerald-950/80 px-3 py-1 rounded-lg border border-emerald-800/50">スコア: 0</span>
+      </div>
+      <span id="quiz-cat" class="inline-block bg-slate-700/80 text-slate-300 text-xs px-2.5 py-1 rounded-full mb-3 font-medium border border-slate-600">カテゴリ</span>
+      <h3 id="quiz-question" class="text-base sm:text-xl font-bold text-slate-100 leading-relaxed mb-5">問題文</h3>
+      <div id="quiz-options" class="grid grid-cols-1 gap-3"></div>
+    </div>
+
+    <div>
+      <div id="quiz-feedback" class="hidden p-4 rounded-xl mb-3 text-sm"></div>
+      
+    </div>
+  </section>
+</main>
+
+<div id="bottom-bar" class="fixed bottom-0 inset-x-0 z-40 bg-slate-950/95 backdrop-blur border-t border-slate-800" style="padding-bottom:max(.5rem,env(safe-area-inset-bottom))">
+  <div class="max-w-4xl mx-auto px-4 pt-2">
+    <div id="bar-flash" class="flex flex-col gap-2">    <div class="grid grid-cols-2 gap-3">
+      <button id="unknown-btn" class="py-3 rounded-xl font-bold bg-rose-950/70 border border-rose-700/70 text-rose-200 hover:bg-rose-900/70 active:scale-[.98] transition"><i class="fa-solid fa-rotate-left mr-1.5"></i>まだ <kbd class="ml-1 text-[10px] opacity-60 font-mono">J</kbd></button>
+      <button id="known-btn" class="py-3 rounded-xl font-bold bg-emerald-950/70 border border-emerald-700/70 text-emerald-200 hover:bg-emerald-900/70 active:scale-[.98] transition"><i class="fa-solid fa-check mr-1.5"></i>覚えた <kbd class="ml-1 text-[10px] opacity-60 font-mono">K</kbd></button>
+    </div>
+    <div class="flex items-center gap-3">
+      <button id="prev-btn" class="flex-1 py-3 bg-slate-800 border border-slate-700 rounded-xl font-bold text-slate-200 hover:bg-slate-700 active:scale-[.98] transition disabled:opacity-40 disabled:pointer-events-none"><i class="fa-solid fa-arrow-left mr-1.5"></i>前へ</button>
+      <button id="shuffle-btn" class="px-4 py-3 bg-slate-800 border border-slate-700 rounded-xl text-slate-300 hover:text-white hover:bg-slate-700 active:scale-[.98] transition" title="シャッフル"><i class="fa-solid fa-shuffle text-lg"></i></button>
+      <button id="next-btn" class="flex-1 py-3 bg-indigo-600 rounded-xl font-bold text-white hover:bg-indigo-500 active:scale-[.98] transition shadow-lg shadow-indigo-600/30 disabled:opacity-40 disabled:pointer-events-none">次へ<i class="fa-solid fa-arrow-right ml-1.5"></i></button>
+    </div>
+</div>
+    <div id="bar-quiz" class="hidden"><button id="quiz-next-btn" disabled class="w-full py-3.5 disabled:opacity-35 disabled:pointer-events-none bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-500 active:scale-[.98] transition shadow-lg shadow-indigo-600/30"><span id="quiz-next-label">次の問題へ</span><i class="fa-solid fa-arrow-right ml-2"></i></button></div>
+  </div>
+</div>
+
+<footer class="hidden sm:block mb-28 bg-slate-950 border-t border-slate-800 py-4 px-4 text-center text-xs text-slate-500 leading-relaxed">
+  <p class="mb-1">キー操作：<kbd class="font-mono">←</kbd><kbd class="font-mono">→</kbd> 前後　<kbd class="font-mono">Space</kbd> めくる／次へ　<kbd class="font-mono">K</kbd> 覚えた　<kbd class="font-mono">J</kbd> まだ　<kbd class="font-mono">1〜4</kbd> 選択肢</p>
+  <p>© 国語マスター</p>
+</footer>
+
+<script>
+const Q = [{"id":801,"cat":"kan8","catName":"漢字 第8回","q":"「父はごマンエツだ。」の【マンエツ】のカタカナを漢字に直しなさい。","a":"満悦"},{"id":802,"cat":"kan8","catName":"漢字 第8回","q":"「失言にフンガイする。」の【フンガイ】のカタカナを漢字に直しなさい。","a":"憤慨"},{"id":803,"cat":"kan8","catName":"漢字 第8回","q":"「土地がリュウキする。」の【リュウキ】のカタカナを漢字に直しなさい。","a":"隆起"},{"id":804,"cat":"kan8","catName":"漢字 第8回","q":"「犯人をコウチする。」の【コウチ】のカタカナを漢字に直しなさい。","a":"拘置"},{"id":805,"cat":"kan8","catName":"漢字 第8回","q":"「チュウショウ的表現。」の【チュウショウ】のカタカナを漢字に直しなさい。","a":"抽象"},{"id":806,"cat":"kan8","catName":"漢字 第8回","q":"「広告をケイサイする。」の【ケイサイ】のカタカナを漢字に直しなさい。","a":"掲載"},{"id":807,"cat":"kan8","catName":"漢字 第8回","q":"「荷物が道をはばむ。」の【はばむ】のひらがなを漢字(送り仮名を含む)に直しなさい。","a":"阻む"},{"id":808,"cat":"kan8","catName":"漢字 第8回","q":"「厚い壁でへだたる。」の【へだたる】のひらがなを漢字(送り仮名を含む)に直しなさい。","a":"隔たる"},{"id":809,"cat":"kan8","catName":"漢字 第8回","q":"「陵を訪れる。」の【陵】の読みをひらがなで答えなさい。","a":"みささぎ"},{"id":810,"cat":"kan8","catName":"漢字 第8回","q":"「決勝戦で惜敗する。」の【惜敗】の読みをひらがなで答えなさい。","a":"せきはい"},{"id":901,"cat":"kan9","catName":"漢字 第9回","q":"「一審判決のコウソ。」の【コウソ】のカタカナを漢字に直しなさい。","a":"控訴"},{"id":902,"cat":"kan9","catName":"漢字 第9回","q":"「気分がコウヨウする。」の【コウヨウ】のカタカナを漢字に直しなさい。","a":"高揚"},{"id":903,"cat":"kan9","catName":"漢字 第9回","q":"「自然のセツリにかなう。」の【セツリ】のカタカナを漢字に直しなさい。","a":"摂理"},{"id":904,"cat":"kan9","catName":"漢字 第9回","q":"「海賊船がチンボツする。」の【チンボツ】のカタカナを漢字に直しなさい。","a":"沈没"},{"id":905,"cat":"kan9","catName":"漢字 第9回","q":"「コウワン都市の開発。」の【コウワン】のカタカナを漢字に直しなさい。","a":"港湾"},{"id":906,"cat":"kan9","catName":"漢字 第9回","q":"「体液をブンピツする。」の【ブンピツ】のカタカナを漢字に直しなさい。","a":"分泌"},{"id":907,"cat":"kan9","catName":"漢字 第9回","q":"「手に花をたずさえる。」の【たずさえる】のひらがなを漢字(送り仮名を含む)に直しなさい。","a":"携える"},{"id":908,"cat":"kan9","catName":"漢字 第9回","q":"「なめらかな手触り。」の【なめらか】のひらがなを漢字(送り仮名を含む)に直しなさい。","a":"滑らか"},{"id":909,"cat":"kan9","catName":"漢字 第9回","q":"「人権擁護委員会。」の【擁護】の読みをひらがなで答えなさい。","a":"ようご"},{"id":910,"cat":"kan9","catName":"漢字 第9回","q":"「彼の挙措は端正だ。」の【挙措】の読みをひらがなで答えなさい。","a":"きょそ"},{"id":1001,"cat":"bun1","catName":"文学国語①","q":"「猛獣の本性を【バクロ】してきた。(二重傍線部a)」の【バクロ】のカタカナを漢字に直しなさい。","a":"暴露"},{"id":1002,"cat":"bun1","catName":"文学国語①","q":"「文明国の【チジョク】と信じている。(二重傍線部b)」の【チジョク】のカタカナを漢字に直しなさい。","a":"恥辱"},{"id":1003,"cat":"bun1","catName":"文学国語①","q":"「【憤怒】と憎悪を感じている。(二重傍線部c)」の【憤怒】の読みをひらがなで答えなさい。","a":"ふんぬ"},{"id":1004,"cat":"bun1","catName":"文学国語①","q":"「【飢】えたる猛獣。(二重傍線部d)」の【飢】の読みをひらがなで答えなさい。","a":"う"},{"id":1005,"cat":"bun1","catName":"文学国語①","q":"「卑屈なほど【柔弱】な態度。(二重傍線部e)」の【柔弱】の読みをひらがなで答えなさい。","a":"にゅうじゃく"},{"id":1006,"cat":"bun1","catName":"文学国語①","q":"傍線部①「どうしたって二人は他人のようには見えまい」とある。この表現から読み取れる「私」のポチに対する捉え方を示した文「ポチを人に例えていることから【Ⅰ】を持った存在として捉えている」の【Ⅰ】に入る2字の語を答えなさい。","a":"人格"},{"id":1007,"cat":"bun1","catName":"文学国語①","q":"傍線部②「みじんも愛してはいない」とあるが、「私」は実際にはポチをかわいがっていることがうかがえる。それがわかる一文を本文中から抜き出しなさい。","a":"あなたが、あまり、変に構うからですよ。"},{"id":1008,"cat":"bun1","catName":"文学国語①","q":"傍線部④「功を奏した」とあるが、「私」はどのような変化を見てこう感じたのか。「ポチが【Ⅲ】をしなくなったこと」の【Ⅲ】に入る3字の語を答えなさい。","a":"けんか"},{"id":1009,"cat":"bun1","catName":"文学国語①","q":"傍線部⑤「追従笑い」の意味として最も適当なものを選びなさい。","a":"相手の機嫌をとるように笑うこと"},{"id":1010,"cat":"bun1","catName":"文学国語①","q":"傍線部③「恐怖」とあるが、どのような「恐怖」か。四十五字以内で答えなさい。","a":"犬どうしがけんかをするとき、敵の犬が自分に飛びかかってくるのではないかという恐怖。"},{"id":1011,"cat":"bun1","catName":"文学国語①","q":"この作品の作者の名を漢字で答えなさい。","a":"太宰治"},{"id":1012,"cat":"bun1","catName":"文学国語①","q":"この作品の作者が書いた作品を次から一つ選びなさい。","a":"人間失格"},{"id":1101,"cat":"bun2","catName":"文学国語②","q":"オーダーメイドに関して「私」が得た一つの重要な発見について、「専門家」との「コミュニケーション」の結果として得られるものは何か。本文中から二十字以内で抜き出しなさい。","a":"自分自身についての一つの意外な発見"},{"id":1102,"cat":"bun2","catName":"文学国語②","q":"傍線部④「私たちは、自分が何を欲しているのかさえ知らない」とあるが、私たちが知らずにいるものは何か。本文中から五字で抜き出しなさい。","a":"自分の個性"}];
+const MAP = {"countries":[],"pins":{}};
+
+const ALTS = {"804": ["勾置"], "809": ["りょう"], "902": ["昂揚"], "904": ["沈歿"], "908": ["滑らかな"], "1001": ["曝露"], "1003": ["ふんど"], "1008": ["喧嘩", "ケンカ"]};
+const DISTRACTORS = {"801": ["満説", "満脱", "満閲"], "802": ["憤概", "噴慨", "奮慨"], "803": ["隆記", "降起", "隆紀"], "804": ["抗置", "構置", "拘値"], "805": ["抽像", "抽豫", "油象"], "806": ["掲栽", "揚載", "掲裁"], "807": ["沮む", "詛む", "粗む"], "808": ["隔だたる", "隔る", "距たる"], "809": ["みはか", "おかべ", "みなと"], "810": ["しゃくはい", "せきばい", "おしはい"], "901": ["抗訴", "公訴", "後訴"], "902": ["高陽", "高洋", "向揚"], "903": ["接理", "設理", "節理"], "904": ["沈設", "沈役", "沈投"], "905": ["港弯", "港濁", "巷湾"], "906": ["分秘", "分必", "分沁"], "907": ["携さえる", "持える", "提える"], "908": ["潤らか", "猾らか", "淆らか"], "909": ["ゆうご", "ようこ", "えんご"], "910": ["きょうそ", "きょさ", "けんそ"], "1001": ["曝路", "暴路", "爆露"], "1002": ["恥溽", "耻褥", "恥蓐"], "1003": ["ふんど", "ふんぼ", "ぬんぬ"], "1004": ["き", "ひ", "かつ"], "1005": ["じゅうじゃく", "にゅうよわ", "じゅうやく"], "1006": ["人情", "個性", "感情"], "1008": ["わるさ", "ほえる", "さんぽ"], "1009": ["相手につられて笑ってしまうこと", "相手をなだめるように笑うこと", "斜に構えた下品な笑い方のこと"], "1011": ["芥川龍之介", "夏目漱石", "志賀直哉"], "1012": ["山月記", "こころ", "暗夜行路"]};
+const SELF_GRADE_LEN = 15; // これ以上の長文解答は自己採点
+
+/* ---------- 進捗保存 ---------- */
+const STORE_KEY = 'kokugo-master-v1';
+let progress = loadProgress();
+function loadProgress(){ try{ return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; }catch(e){ return {}; } }
+function saveProgress(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(progress)); }catch(e){} }
+const stOf = id => (progress[id] && progress[id].s) || null;
+function record(id, ok){
+  const p = progress[id] || (progress[id] = {ok:0, ng:0, s:null});
+  if (ok) p.ok++; else p.ng++;
+  p.s = ok ? 'ok' : 'ng';
+  saveProgress(); updateStats();
+}
+
+/* ---------- 状態 ---------- */
+let currentQuestions = [];
+let currentIndex = 0;
+let isFlipped = false;
+let currentMode = 'flashcard'; // flashcard | quiz | type
+let quizQuestions = [], quizIndex = 0, quizScore = 0, quizMissed = [], quizAnswered = false, quizFinished = false;
+let zoomOn = false;
+
+/* ---------- DOM ---------- */
+const $ = id => document.getElementById(id);
+const categorySelect = $('category-select'), rangeSelect = $('range-select'), quizModeSelect = $('quiz-mode-select');
+const modeBtns = { flashcard:$('mode-flashcard'), quiz:$('mode-quiz'), type:$('mode-type') };
+const flashcardView = $('flashcard-view'), quizView = $('quiz-view'), emptyView = $('empty-view');
+const flashcard = $('flashcard'), cardInner = $('card-inner');
+const quizOptions = $('quiz-options'), quizFeedback = $('quiz-feedback'), quizNextBtn = $('quiz-next-btn');
+
+/* ---------- ユーティリティ ---------- */
+function shuffle(a){ a = [...a]; for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+const norm = s => String(s).normalize('NFKC').replace(/[\s・･=＝「」『』、。,.\-ー]/g,'').toLowerCase();
+function kindOf(q){
+  if (q._k) return q._k;
+  let k;
+  if (q.cat==='europe') k='capital';
+  else if (/誰/.test(q.q)) k='person';
+  else if (/どこ/.test(q.q)) k='place';
+  else if (/(戦い|戦争|海戦|事件|変|獄|クーデタ|遠征|奉還|号令|宣言)$/.test(q.a)) k='event';
+  else if (/(条約|協定|法典|法|令|同盟|条)$/.test(q.a)) k='doc';
+  else k='concept';
+  return q._k = k;
+}
+const displayQ = q => q.cat==='europe' ? '地図で赤く示された国の首都はどこか。' : q.q;
+function isSelfGrade(q){ return q.a.length >= SELF_GRADE_LEN; }
+
+function makeChoices(q){
+  if (DISTRACTORS[q.id]) return shuffle([q.a, ...DISTRACTORS[q.id]]);
+  const k = kindOf(q), cands = new Map();
+  Q.forEach(o=>{
+    if (o.id===q.id || o.a===q.a || o.a.length>=SELF_GRADE_LEN) return;
+    if (o.a.includes(q.a) || q.a.includes(o.a)) return;
+    let s = 0;
+    if (kindOf(o)===k) s += 10;
+    if (o.cat===q.cat) s += 5;
+    if (o.a.slice(-1)===q.a.slice(-1)) s += 2;
+    s -= Math.min(Math.abs(o.a.length-q.a.length),10)*0.3;
+    s += Math.random()*3;
+    if (!cands.has(o.a) || cands.get(o.a) < s) cands.set(o.a, s);
+  });
+  const picked = [...cands.entries()].sort((x,y)=>y[1]-x[1]).slice(0,3).map(x=>x[0]);
+  return shuffle([q.a, ...picked]);
+}
+
+/* ---------- 地図 ---------- */
+function buildMap(svg){
+  svg.setAttribute('viewBox','0 0 800 600');
+  let h = '<rect width="800" height="600" fill="#0b1220"/>';
+  MAP.countries.forEach(c=>{ h += `<path class="ctry${c.id?' quiz':''}" data-id="${c.id||''}" d="${c.d}"/>`; });
+  h += '<g class="pins"></g>';
+  svg.innerHTML = h;
+}
+function setMapTarget(svg, id, zoom){
+  svg.querySelectorAll('.ctry.target').forEach(p=>p.classList.remove('target'));
+  const path = svg.querySelector(`.ctry[data-id="${id}"]`);
+  if (path) path.classList.add('target');
+  const pos = MAP.pins[id], g = svg.querySelector('.pins');
+  g.innerHTML = '';
+  if (!pos) return;
+  const r = zoom ? 3.2 : 6;
+  g.innerHTML = `<circle class="pin-pulse" cx="${pos[0]}" cy="${pos[1]}" r="${r*1.6}" fill="#fb7185" fill-opacity=".45"/>` +
+                `<circle cx="${pos[0]}" cy="${pos[1]}" r="${r}" fill="#fff" stroke="#be123c" stroke-width="${zoom?1:1.8}"/>`;
+  if (zoom){
+    const w=260, h=195;
+    const x = Math.max(0, Math.min(800-w, pos[0]-w/2)), y = Math.max(0, Math.min(600-h, pos[1]-h/2));
+    svg.setAttribute('viewBox', `${x} ${y} ${w} ${h}`);
+  } else svg.setAttribute('viewBox','0 0 800 600');
+}
+function syncZoomLabels(){
+  document.querySelectorAll('#card-zoom span, #quiz-zoom span').forEach(s=>s.textContent = zoomOn ? '全体' : '拡大');
+  document.querySelectorAll('#card-zoom i, #quiz-zoom i').forEach(i=>{ i.className = zoomOn ? 'fa-solid fa-magnifying-glass-minus mr-1' : 'fa-solid fa-magnifying-glass-plus mr-1'; });
+}
+function refreshMaps(){
+  if (currentMode==='flashcard'){ const q=currentQuestions[currentIndex]; if(q&&q.cat==='europe') setMapTarget($('card-map'), q.id, zoomOn); }
+  else { const q=quizQuestions[quizIndex]; if(q&&q.cat==='europe'&&!quizFinished) setMapTarget($('quiz-map'), q.id, zoomOn); }
+  syncZoomLabels();
+}
+
+/* ---------- 統計 ---------- */
+const CATS = [["all", "すべて"], ["kan8", "漢字 第8回"], ["kan9", "漢字 第9回"], ["bun1", "文学国語①"], ["bun2", "文学国語②"]];
+function renderChips(){
+  const box = $('cat-chips'); box.innerHTML = '';
+  CATS.forEach(([key,label])=>{
+    const list = key==='all' ? Q : Q.filter(q=>q.cat===key);
+    const known = list.filter(q=>stOf(q.id)==='ok').length;
+    const on = categorySelect.value===key;
+    const b = document.createElement('button');
+    b.className = 'shrink-0 whitespace-nowrap px-3 py-2 rounded-xl text-xs font-semibold border transition text-left ' + (on ? 'bg-indigo-600 border-indigo-400 text-white shadow' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-indigo-500');
+    const t = document.createElement('div'); t.textContent = label;
+    const sub = document.createElement('div'); sub.className = 'text-[10px] font-mono mt-0.5 ' + (on ? 'text-indigo-100' : 'text-slate-500'); sub.textContent = `${known}/${list.length} 覚えた`;
+    b.append(t, sub);
+    b.addEventListener('click', ()=>{ categorySelect.value = key; applyAll(); });
+    box.appendChild(b);
+    if (on) box.dataset.sel = String(box.children.length-1);
+  });
+  const cur = box.children[Number(box.dataset.sel||0)];
+  if (cur) box.scrollLeft = cur.offsetLeft - box.clientWidth/2 + cur.clientWidth/2;
+}
+function updateStats(){
+  renderChips();
+  const known = Q.filter(q=>stOf(q.id)==='ok').length;
+  const wrong = Q.filter(q=>stOf(q.id)==='ng').length;
+  let ok=0, ng=0; Object.values(progress).forEach(p=>{ ok+=p.ok||0; ng+=p.ng||0; });
+  $('stat-known').textContent = known; $('stat-total').textContent = Q.length; $('stat-wrong').textContent = wrong;
+  $('stat-acc').textContent = (ok+ng) ? Math.round(ok/(ok+ng)*100)+'%' : '-';
+  $('stat-bar').style.width = (known/Q.length*100)+'%';
+}
+
+/* ---------- 出題プール ---------- */
+function getPool(){
+  const cat = categorySelect.value, r = rangeSelect.value;
+  let list = cat==='all' ? [...Q] : Q.filter(q=>q.cat===cat);
+  if (r==='wrong') list = list.filter(q=>stOf(q.id)==='ng');
+  else if (r==='unlearned') list = list.filter(q=>stOf(q.id)!=='ok');
+  return list;
+}
+
+function setModeButtons(){
+  Object.entries(modeBtns).forEach(([m,b])=>{
+    const base = 'flex-1 py-2 text-xs font-semibold rounded-lg transition flex items-center justify-center gap-1.5 ';
+    b.className = base + (m===currentMode ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-slate-200');
+  });
+}
+
+function applyAll(){
+  renderChips();
+  currentQuestions = getPool();
+  currentIndex = 0;
+  $('total-count').textContent = currentQuestions.length;
+  setModeButtons();
+  const empty = currentQuestions.length===0;
+  $('count-row').classList.toggle('hidden', currentMode==='flashcard');
+  $('bar-flash').classList.toggle('hidden', empty || currentMode!=='flashcard');
+  $('bar-quiz').classList.toggle('hidden', empty || currentMode==='flashcard');
+  emptyView.classList.toggle('hidden', !empty);
+  if (empty){
+    flashcardView.classList.add('hidden'); quizView.classList.add('hidden');
+    $('empty-text').textContent = rangeSelect.value==='wrong' ? '間違えた問題はありません 🎉' : rangeSelect.value==='unlearned' ? 'すべて覚えました 🎉' : '該当する問題がありません';
+    return;
+  }
+  if (currentMode==='flashcard'){
+    flashcardView.classList.remove('hidden'); quizView.classList.add('hidden'); renderCard();
+  } else {
+    flashcardView.classList.add('hidden'); quizView.classList.remove('hidden'); startQuiz();
+  }
+}
+
+/* ---------- 暗記カード ---------- */
+function renderCard(){
+  if (!currentQuestions.length) return;
+  isFlipped = false; cardInner.classList.remove('rotate-y-180');
+  const q = currentQuestions[currentIndex], eu = q.cat==='europe';
+  flashcard.classList.toggle('europe', eu);
+  $('card-num').textContent = `Q.${currentIndex+1} / ${currentQuestions.length}`;
+  $('card-cat').textContent = q.catName;
+  $('card-question').textContent = displayQ(q);
+  $('card-answer').textContent = q.a;
+  $('card-sub').textContent = eu ? `${q.country}の首都` : '';
+  const note = $('card-note'); note.textContent = q.n || ''; note.classList.toggle('hidden', !q.n);
+  $('card-map-wrap').classList.toggle('hidden', !eu);
+  $('card-q-wrap').classList.toggle('my-auto', !eu);
+  if (eu) setMapTarget($('card-map'), q.id, zoomOn);
+  const s = stOf(q.id), badge = $('card-status');
+  badge.classList.toggle('hidden', !s);
+  if (s){ badge.textContent = s==='ok' ? '覚えた' : '要復習'; badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold border ' + (s==='ok' ? 'bg-emerald-950 text-emerald-300 border-emerald-700' : 'bg-rose-950 text-rose-300 border-rose-700'); }
+  $('prev-btn').disabled = currentIndex===0;
+  $('next-btn').disabled = currentIndex===currentQuestions.length-1;
+  syncZoomLabels();
+}
+function flipCard(){ isFlipped = !isFlipped; cardInner.classList.toggle('rotate-y-180', isFlipped); }
+function markCard(ok){
+  const q = currentQuestions[currentIndex]; if(!q) return;
+  record(q.id, ok);
+  if (currentIndex < currentQuestions.length-1){ currentIndex++; renderCard(); } else renderCard();
+}
+function moveCard(d){ const n = currentIndex+d; if(n>=0 && n<currentQuestions.length){ currentIndex=n; renderCard(); } }
+
+/* ---------- クイズ ---------- */
+function startQuiz(custom){
+  let list = custom ? shuffle(custom) : getPool();
+  if (!custom){
+    const s = quizModeSelect.value;
+    if (s!=='all-seq') list = shuffle(list);
+    if (s==='10-rand') list = list.slice(0,10);
+    if (s==='20-rand') list = list.slice(0,20);
+  }
+  quizQuestions = list; quizIndex = 0; quizScore = 0; quizMissed = []; quizAnswered = false; quizFinished = false;
+  if (!list.length){ applyAll(); return; }
+  renderQuizQuestion();
+}
+
+function renderQuizQuestion(){
+  quizAnswered = false;
+  quizFeedback.classList.add('hidden'); quizNextBtn.disabled = true; $('bar-quiz').classList.remove('hidden');
+  const q = quizQuestions[quizIndex], eu = q.cat==='europe';
+  $('quiz-progress').textContent = `問題 ${quizIndex+1} / ${quizQuestions.length}`;
+  $('quiz-score').textContent = `スコア: ${quizScore}`;
+  $('quiz-cat').textContent = q.catName;
+  $('quiz-question').textContent = displayQ(q);
+  $('quiz-map-wrap').classList.toggle('hidden', !eu);
+  if (eu) setMapTarget($('quiz-map'), q.id, zoomOn);
+  syncZoomLabels();
+  quizOptions.innerHTML = '';
+
+  if (isSelfGrade(q)) renderSelfGrade(q);
+  else if (currentMode==='type') renderTypeInput(q);
+  else renderChoices(q);
+}
+
+function renderChoices(q){
+  const opts = makeChoices(q);
+  opts.forEach((opt,idx)=>{
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn w-full text-left p-4 rounded-xl bg-slate-900/90 border border-slate-700/80 hover:border-indigo-500 hover:bg-slate-700/50 transition font-medium text-slate-200 flex items-center gap-3 active:scale-[.99]';
+    const num = document.createElement('span');
+    num.className = 'w-6 h-6 shrink-0 rounded-full bg-slate-800 text-slate-400 font-mono text-xs flex items-center justify-center border border-slate-700 font-bold';
+    num.textContent = idx+1;
+    const label = document.createElement('span'); label.textContent = opt;
+    btn.append(num, label);
+    btn.dataset.value = opt;
+    btn.addEventListener('click', ()=>answerChoice(q, opt, btn));
+    quizOptions.appendChild(btn);
+  });
+}
+
+function answerChoice(q, selected, btn){
+  if (quizAnswered) return;
+  const ok = selected === q.a;
+  quizOptions.querySelectorAll('button').forEach(b=>{
+    b.disabled = true;
+    if (b.dataset.value === q.a) b.className = 'choice-btn w-full text-left p-4 rounded-xl bg-emerald-950/80 border-2 border-emerald-500 font-bold text-emerald-200 flex items-center gap-3';
+    else if (b===btn) b.className = 'choice-btn w-full text-left p-4 rounded-xl bg-rose-950/80 border-2 border-rose-500 font-bold text-rose-200 flex items-center gap-3';
+    else b.className = 'choice-btn w-full text-left p-4 rounded-xl bg-slate-900/50 border border-slate-800 text-slate-500 flex items-center gap-3';
+  });
+  finishQuestion(q, ok);
+}
+
+
+/* ---------- 手書き入力（Google手書き認識・失敗時は自己採点へ） ---------- */
+function makeHandwritePad(q, input, onFail){
+  const box = document.createElement('div'); box.className = 'rounded-xl bg-slate-900 border border-slate-700 p-2';
+  const cv = document.createElement('canvas');
+  cv.width = 640; cv.height = 280;
+  cv.className = 'w-full rounded-lg bg-slate-950 touch-none';
+  cv.style.touchAction = 'none'; cv.style.cursor = 'crosshair';
+  const ctx = cv.getContext('2d'); ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#e2e8f0';
+  const msg = document.createElement('p'); msg.className = 'text-[11px] text-slate-400 mt-1.5 min-h-[1.2em]'; msg.textContent = '✍ ここに答えを手書き（候補をタップで入力欄へ）';
+  const cands = document.createElement('div'); cands.className = 'flex flex-wrap gap-1.5 mt-1.5';
+  const tools = document.createElement('div'); tools.className = 'grid grid-cols-2 gap-2 mt-2';
+  const mk = (t)=>{ const b=document.createElement('button'); b.type='button'; b.className='py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs text-slate-300 hover:bg-slate-700'; b.textContent=t; return b; };
+  const undo = mk('1画消す'), clr = mk('全部消す'); tools.append(undo, clr);
+  box.append(cv, msg, cands, tools);
+
+  let strokes = [], cur = null, t0 = 0, timer = null, seq = 0;
+  const redraw = ()=>{ ctx.clearRect(0,0,cv.width,cv.height);
+    strokes.forEach(st=>{ ctx.beginPath(); st.forEach((p,i)=>{ i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]); }); if (st.length===1) ctx.lineTo(st[0][0]+0.1, st[0][1]); ctx.stroke(); }); };
+  const pos = e=>{ const r=cv.getBoundingClientRect(); return [ (e.clientX-r.left)*cv.width/r.width, (e.clientY-r.top)*cv.height/r.height, Math.round(performance.now()-t0) ]; };
+  cv.addEventListener('pointerdown', e=>{ e.preventDefault(); cv.setPointerCapture(e.pointerId); clearTimeout(timer); if(!strokes.length) t0=performance.now(); cur=[pos(e)]; strokes.push(cur); redraw(); });
+  cv.addEventListener('pointermove', e=>{ if(!cur) return; e.preventDefault(); cur.push(pos(e)); redraw(); });
+  const up = ()=>{ if(!cur) return; cur=null; timer=setTimeout(recognize, 700); };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  undo.addEventListener('click', ()=>{ strokes.pop(); redraw(); clearTimeout(timer); if(strokes.length) timer=setTimeout(recognize,400); else cands.innerHTML=''; });
+  clr.addEventListener('click', ()=>{ strokes=[]; redraw(); cands.innerHTML=''; msg.textContent='✍ ここに答えを手書き（候補をタップで入力欄へ）'; });
+
+  async function recognize(){
+    if(!strokes.length) return;
+    const my = ++seq; msg.textContent = '認識中…';
+    const ink = strokes.map(st=>[st.map(p=>Math.round(p[0])), st.map(p=>Math.round(p[1])), st.map(p=>p[2])]);
+    try{
+      const ctl = new AbortController(); const to = setTimeout(()=>ctl.abort(), 8000);
+      const res = await fetch('https://inputtools.google.com/request?itc=ja-t-i0-handwrit&app=translate', {
+        method:'POST', headers:{'Content-Type':'application/json'}, signal: ctl.signal,
+        body: JSON.stringify({app_version:0.4, api_level:'537.36', device:'Mozilla/5.0', input_type:0, options:'enable_pre_space', requests:[{writing_guide:{writing_area_width:cv.width, writing_area_height:cv.height}, ink:ink, language:'ja'}]})
+      });
+      clearTimeout(to);
+      const d = await res.json();
+      if (my!==seq) return;
+      if (d[0]!=='SUCCESS') throw new Error('fail');
+      const list = (d[1][0][1]||[]).slice(0,8);
+      cands.innerHTML = '';
+      const accepted = [q.a, ...(ALTS[q.id]||[])].map(norm);
+      list.forEach((c,i)=>{ const b=mk(c); b.className='px-3 py-1.5 rounded-lg bg-indigo-950/70 border border-indigo-500/50 text-lg text-indigo-100 hover:bg-indigo-800'; b.addEventListener('click', ()=>{ input.value = c; input.dispatchEvent(new Event('input')); input.focus(); }); cands.appendChild(b); });
+      if (list.length){ input.value = list[0]; }
+      msg.textContent = list.length ? '候補をタップで差し替え。合っていたら「解答する」' : '認識できませんでした。書き直してください';
+    }catch(e){
+      if (my!==seq) return;
+      msg.innerHTML = '';
+      msg.append('手書き認識に接続できませんでした（オフライン等）。 ');
+      const b = document.createElement('button'); b.type='button'; b.className='underline text-amber-300'; b.textContent='答えを見て自己採点する';
+      b.addEventListener('click', ()=>{ if (onFail) onFail(); });
+      msg.appendChild(b);
+    }
+  }
+  return box;
+}
+
+function renderTypeInput(q){
+  const wrap = document.createElement('div'); wrap.className = 'flex flex-col gap-3';
+  const input = document.createElement('input');
+  input.id = 'type-input'; input.type = 'text'; input.autocomplete = 'off'; input.autocapitalize = 'off'; input.spellcheck = false;
+  input.placeholder = '答えを入力（Enterで解答）';
+  input.className = 'w-full bg-slate-900 border border-slate-600 rounded-xl p-3.5 text-base text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500';
+  const row = document.createElement('div'); row.className = 'grid grid-cols-3 gap-2';
+  const submit = document.createElement('button');
+  submit.className = 'col-span-2 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-white transition';
+  submit.textContent = '解答する';
+  const skip = document.createElement('button');
+  skip.className = 'py-3 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 hover:bg-slate-700 text-sm transition';
+  skip.textContent = 'わからない';
+  const go = (giveUp)=>{
+    if (quizAnswered) return;
+    const v = input.value.trim();
+    if (!v && !giveUp) return;
+    const accepted = [q.a, ...(ALTS[q.id]||[])].map(norm);
+    const ok = !giveUp && accepted.includes(norm(v));
+    input.disabled = submit.disabled = skip.disabled = true;
+    input.className += ok ? ' border-emerald-500' : ' border-rose-500';
+    finishQuestion(q, ok);
+  };
+  submit.addEventListener('click', ()=>go(false));
+  skip.addEventListener('click', ()=>go(true));
+  input.addEventListener('keydown', e=>{ if (e.key==='Enter' && !e.isComposing){ e.preventDefault(); go(false); } });
+  row.append(submit, skip);
+  const pad = makeHandwritePad(q, input, ()=>{ wrap.remove(); renderSelfGrade(q); });
+  wrap.append(input, pad, row);
+  quizOptions.appendChild(wrap);
+  setTimeout(()=>input.focus(), 50);
+}
+
+function renderSelfGrade(q){
+  const wrap = document.createElement('div'); wrap.className = 'flex flex-col gap-3';
+  const hint = document.createElement('p'); hint.className = 'text-xs text-slate-400'; hint.textContent = '文章で答える問題です。頭の中で答えてから、答えを確認して自己採点しましょう。';
+  const show = document.createElement('button');
+  show.className = 'py-3.5 rounded-xl bg-slate-900 border border-indigo-500/60 text-indigo-300 font-bold hover:bg-slate-700 transition';
+  show.innerHTML = '<i class="fa-solid fa-eye mr-2"></i>答えを見る';
+  const ans = document.createElement('div'); ans.className = 'hidden p-4 rounded-xl bg-slate-900 border border-amber-500/40 text-amber-300 font-bold leading-relaxed'; ans.textContent = q.a;
+  const row = document.createElement('div'); row.className = 'hidden grid grid-cols-2 gap-3';
+  const ng = document.createElement('button'); ng.className = 'py-3 rounded-xl bg-rose-950/70 border border-rose-700/70 text-rose-200 font-bold hover:bg-rose-900/70'; ng.textContent = 'できなかった';
+  const ok = document.createElement('button'); ok.className = 'py-3 rounded-xl bg-emerald-950/70 border border-emerald-700/70 text-emerald-200 font-bold hover:bg-emerald-900/70'; ok.textContent = 'できた';
+  show.addEventListener('click', ()=>{ show.classList.add('hidden'); ans.classList.remove('hidden'); row.classList.remove('hidden'); });
+  const grade = v => { if (quizAnswered) return; row.classList.add('hidden'); finishQuestion(q, v, true); };
+  ok.addEventListener('click', ()=>grade(true)); ng.addEventListener('click', ()=>grade(false));
+  row.append(ng, ok);
+  wrap.append(hint, show, ans, row);
+  quizOptions.appendChild(wrap);
+}
+
+function finishQuestion(q, ok, selfGraded){
+  quizAnswered = true;
+  record(q.id, ok);
+  if (ok) quizScore++; else quizMissed.push(q);
+  $('quiz-score').textContent = `スコア: ${quizScore}`;
+  const box = quizFeedback;
+  box.className = 'p-4 rounded-xl mb-3 text-sm border ' + (ok ? 'bg-emerald-950/80 border-emerald-500/50 text-emerald-200' : 'bg-rose-950/80 border-rose-500/50 text-rose-200');
+  box.innerHTML = '';
+  const head = document.createElement('p'); head.className = 'font-bold text-center';
+  if (ok) head.innerHTML = '<i class="fa-solid fa-circle-check mr-1.5"></i>正解です！';
+  else {
+    head.innerHTML = '<i class="fa-solid fa-circle-xmark mr-1.5"></i>不正解… ';
+    if (!selfGraded){
+      head.append('正解は「');
+      const s = document.createElement('strong'); s.className = 'text-amber-300'; s.textContent = q.a; head.append(s, '」');
+    }
+  }
+  box.appendChild(head);
+  if (q.cat==='europe'){ const p = document.createElement('p'); p.className = 'mt-1 text-center text-slate-300'; p.textContent = `${q.country}の首都は${q.a}`; box.appendChild(p); }
+  if (q.n){ const p = document.createElement('p'); p.className = 'mt-2 text-xs leading-relaxed text-slate-300 bg-slate-900/60 rounded-lg px-3 py-2'; p.textContent = '📝 ' + q.n; box.appendChild(p); }
+  box.classList.remove('hidden');
+  $('quiz-next-label').textContent = quizIndex+1 < quizQuestions.length ? '次の問題へ' : '結果を見る';
+  quizNextBtn.disabled = false;
+}
+
+function advanceQuiz(){
+  if (!quizAnswered) return;
+  quizIndex++;
+  if (quizIndex < quizQuestions.length) renderQuizQuestion(); else showQuizResult();
+}
+
+function showQuizResult(){
+  quizFinished = true;
+  $('quiz-map-wrap').classList.add('hidden');
+  quizFeedback.classList.add('hidden'); $('bar-quiz').classList.add('hidden');
+  $('quiz-question').textContent = 'クイズ完了！お疲れ様でした。';
+  $('quiz-cat').textContent = '結果';
+  const total = quizQuestions.length, acc = Math.round(quizScore/total*100);
+  quizOptions.innerHTML = '';
+  const card = document.createElement('div'); card.className = 'text-center py-7 bg-slate-900/80 rounded-2xl border border-slate-700/80';
+  card.innerHTML = `<p class="text-xs text-slate-400 mb-1 font-semibold">最終スコア</p>
+    <p class="text-4xl font-extrabold text-indigo-400 mb-3 font-mono">${quizScore} <span class="text-lg text-slate-400">/ ${total}</span></p>
+    <div class="w-full bg-slate-800 rounded-full h-3 max-w-xs mx-auto mb-3 border border-slate-700 overflow-hidden"><div class="bg-gradient-to-r from-indigo-500 to-purple-500 h-3 rounded-full" style="width:${acc}%"></div></div>
+    <p class="text-sm font-bold text-slate-200">正解率 ${acc}%</p>`;
+  quizOptions.appendChild(card);
+  if (quizMissed.length){
+    const list = document.createElement('div'); list.className = 'p-4 rounded-xl bg-slate-900/70 border border-slate-700 text-sm';
+    const t = document.createElement('p'); t.className = 'text-xs text-slate-400 font-semibold mb-2'; t.textContent = `間違えた問題（${quizMissed.length}問）`;
+    list.appendChild(t);
+    quizMissed.forEach(m=>{
+      const row = document.createElement('div'); row.className = 'py-1.5 border-t border-slate-800 first:border-0';
+      const a = document.createElement('span'); a.className = 'text-amber-300 font-bold'; a.textContent = m.cat==='europe' ? `${m.country} → ${m.a}` : m.a;
+      row.appendChild(a);
+      if (m.cat!=='europe'){ const qq = document.createElement('p'); qq.className = 'text-xs text-slate-400 mt-0.5'; qq.textContent = m.q; row.appendChild(qq); }
+      list.appendChild(row);
+    });
+    quizOptions.appendChild(list);
+  }
+  const btns = document.createElement('div'); btns.className = 'grid grid-cols-1 sm:grid-cols-2 gap-3';
+  const again = document.createElement('button'); again.className = 'py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-white transition'; again.innerHTML = '<i class="fa-solid fa-rotate-right mr-2"></i>もう一度挑戦する';
+  again.addEventListener('click', ()=>startQuiz());
+  btns.appendChild(again);
+  if (quizMissed.length){
+    const rev = document.createElement('button'); rev.className = 'py-3.5 rounded-xl bg-rose-900/60 border border-rose-600/60 hover:bg-rose-800/60 font-bold text-rose-100 transition'; rev.innerHTML = '<i class="fa-solid fa-rotate-left mr-2"></i>間違えた問題だけ復習';
+    const missed = [...quizMissed];
+    rev.addEventListener('click', ()=>startQuiz(missed));
+    btns.appendChild(rev);
+  }
+  quizOptions.appendChild(btns);
+}
+
+/* ---------- イベント ---------- */
+function setMode(m){ currentMode = m; applyAll(); }
+modeBtns.flashcard.addEventListener('click', ()=>setMode('flashcard'));
+modeBtns.quiz.addEventListener('click', ()=>setMode('quiz'));
+modeBtns.type.addEventListener('click', ()=>setMode('type'));
+[categorySelect, rangeSelect].forEach(s=>s.addEventListener('change', ()=>{ s.blur(); applyAll(); }));
+quizModeSelect.addEventListener('change', ()=>{ quizModeSelect.blur(); if (currentMode!=='flashcard') applyAll(); });
+
+flashcard.addEventListener('click', flipCard);
+$('prev-btn').addEventListener('click', e=>{ e.stopPropagation(); e.currentTarget.blur(); moveCard(-1); });
+$('next-btn').addEventListener('click', e=>{ e.stopPropagation(); e.currentTarget.blur(); moveCard(1); });
+$('shuffle-btn').addEventListener('click', e=>{ e.currentTarget.blur(); currentQuestions = shuffle(currentQuestions); currentIndex = 0; renderCard(); });
+$('known-btn').addEventListener('click', e=>{ e.currentTarget.blur(); markCard(true); });
+$('unknown-btn').addEventListener('click', e=>{ e.currentTarget.blur(); markCard(false); });
+quizNextBtn.addEventListener('click', e=>{ e.currentTarget.blur(); advanceQuiz(); });
+['card-zoom','quiz-zoom'].forEach(id=>$(id).addEventListener('click', e=>{ e.stopPropagation(); e.currentTarget.blur(); zoomOn = !zoomOn; refreshMaps(); }));
+$('reset-btn').addEventListener('click', ()=>{
+  if (confirm('学習記録（覚えた／間違えた・正答率）をすべてリセットしますか？')){ progress = {}; saveProgress(); updateStats(); applyAll(); }
+});
+
+document.addEventListener('keydown', e=>{
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = e.target.tagName;
+  if (tag==='INPUT' || tag==='SELECT' || tag==='TEXTAREA') return;
+  if (currentQuestions.length===0) return;
+  const k = e.key;
+  if (currentMode==='flashcard'){
+    if (k==='ArrowLeft'){ moveCard(-1); }
+    else if (k==='ArrowRight'){ moveCard(1); }
+    else if ((k===' ' || k==='Enter') && tag!=='BUTTON'){ e.preventDefault(); flipCard(); }
+    else if (k==='k' || k==='K'){ markCard(true); }
+    else if (k==='j' || k==='J'){ markCard(false); }
+  } else {
+    if (/^[1-4]$/.test(k) && !quizAnswered && !quizFinished){
+      const b = quizOptions.querySelectorAll('.choice-btn')[Number(k)-1]; if (b) b.click();
+    } else if ((k==='Enter' || k===' ' || k==='ArrowRight') && quizAnswered && tag!=='BUTTON'){
+      e.preventDefault(); advanceQuiz();
+    }
+  }
+});
+
+/* ---------- 記録の共有（JSON） ---------- */
+function exportJSON(){
+  return JSON.stringify({app:STORE_KEY, exported:new Date().toISOString(), progress:progress}, null, 1);
+}
+function shareMsg(t, bad){ const m=$('share-msg'); m.textContent=t; m.className='text-[11px] mt-2 min-h-[1em] '+(bad?'text-rose-300':'text-emerald-300'); }
+function importJSON(text){
+  let d; try{ d = JSON.parse(text); }catch(e){ shareMsg('JSONとして読み込めませんでした', true); return; }
+  if (!d || d.app!==STORE_KEY || typeof d.progress!=='object'){ shareMsg('このアプリの記録ではありません（別の教材のファイルかも）', true); return; }
+  const valid = new Set(Q.map(q=>String(q.id)));
+  let n=0;
+  Object.entries(d.progress).forEach(([id,p])=>{
+    if (!valid.has(id) || !p) return;
+    const cur = progress[id], tot = x => (x&&((x.ok||0)+(x.ng||0)))||0;
+    if (!cur || tot(p) >= tot(cur)){ progress[id] = {ok:p.ok||0, ng:p.ng||0, s:p.s||null}; n++; }
+  });
+  saveProgress(); updateStats(); applyAll();
+  shareMsg(n+'問ぶんの記録を取り込みました');
+}
+$('exp-file').addEventListener('click', ()=>{
+  const blob = new Blob([exportJSON()], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = STORE_KEY+'-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+  shareMsg('書き出しました');
+});
+$('exp-copy').addEventListener('click', async ()=>{
+  try{ await navigator.clipboard.writeText(exportJSON()); shareMsg('コピーしました。別の端末で「貼り付けて読み込み」を押してください'); }
+  catch(e){ prompt('これをコピーしてください', exportJSON()); }
+});
+$('imp-file').addEventListener('click', ()=>$('imp-input').click());
+$('imp-input').addEventListener('change', e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader(); r.onload = ()=>importJSON(String(r.result)); r.readAsText(f); e.target.value='';
+});
+$('imp-paste').addEventListener('click', async ()=>{
+  let t=''; try{ t = await navigator.clipboard.readText(); }catch(e){}
+  if (!t) t = prompt('コピーしたJSONを貼り付けてください') || '';
+  if (t) importJSON(t);
+});
+
+/* ---------- 初期化 ---------- */
+buildMap($('card-map')); buildMap($('quiz-map'));
+updateStats();
+applyAll();
+</script>
+</body>
+</html>
